@@ -107,6 +107,35 @@ const audioStream = await elevenlabs.textToSpeech.stream("JBFqnCBsd6RMkjVDRZzb",
 stream(audioStream);
 ```
 
+### Streaming text in (WebSocket)
+
+When the text itself arrives in pieces, for example tokens from an LLM, send it over a WebSocket as it comes and get audio back while you are still sending. Node.js only.
+
+```ts
+import { ElevenLabsClient, TextToSpeechRealtimeEvents } from "@elevenlabs/elevenlabs-js";
+
+const elevenlabs = new ElevenLabsClient();
+
+const connection = await elevenlabs.textToSpeech.realtime.connect({
+    voiceId: "JBFqnCBsd6RMkjVDRZzb",
+    modelId: "eleven_flash_v2_5",
+    outputFormat: "pcm_24000",
+});
+
+connection.on(TextToSpeechRealtimeEvents.AUDIO, ({ audio, alignment }) => {
+    // audio is a Buffer in the requested output format
+});
+connection.on(TextToSpeechRealtimeEvents.ERROR, (error) => console.error(error));
+
+for await (const token of llmTokens) {
+    connection.send(token);
+}
+// Generate the rest and close; resolves after the last audio chunk.
+await connection.end();
+```
+
+Use `connection.flush()` to generate everything sent so far while keeping the connection open for the next turn, and `connection.close()` to stop at once. Where your API key must not be exposed, for example in a desktop or CLI app you ship to users, pass a single-use token created by your backend as `token`.
+
 ## Speech Engine
 
 Speech Engine lets you build voice-powered AI agents with a custom LLM or add voice to your existing chat agent. The ElevenLabs API connects to your server via WebSocket — each connection represents one conversation. You provide the LLM responses, ElevenLabs handles the speech.
